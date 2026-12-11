@@ -7,9 +7,9 @@ const config: Config = {
       fontFamily: {
         // One sans everywhere (headings included). Mono reserved for
         // badges, IDs, timestamps -- not a second display typeface.
-        sans: ["var(--font-inter)", "ui-sans-serif", "system-ui", "sans-serif"],
-        serif: ["var(--font-inter)", "ui-sans-serif", "system-ui", "sans-serif"],
-        mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
+        sans: ["Arial", "Helvetica", "ui-sans-serif", "system-ui", "sans-serif"],
+        serif: ["Arial", "Helvetica", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       colors: {
         // Neutral gray-scale base, white surfaces, single indigo accent.
