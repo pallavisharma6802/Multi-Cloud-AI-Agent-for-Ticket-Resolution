@@ -6,13 +6,13 @@
     "ticket-resolution",
     "rag-health"
   ],
-  "timezone": "browser",
+  "timezone": "utc",
   "schemaVersion": 39,
   "version": 2,
   "refresh": "5m",
   "time": {
-    "from": "now-30d",
-    "to": "now"
+    "from": "2026-08-01T00:00:00.000Z",
+    "to": "2027-08-31T23:59:59.999Z"
   },
   "templating": {
     "list": []

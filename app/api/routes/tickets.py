@@ -1,8 +1,8 @@
 import logging
 import threading
 import time
-from datetime import datetime, timedelta, timezone
-from typing import List
+from datetime import date, datetime, timedelta, timezone
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.encoders import jsonable_encoder
@@ -417,12 +417,24 @@ async def list_tickets(
 
 
 @router.get("/overview")
-def workspace_overview(days: int = Query(7, ge=1, le=90), db: Session = Depends(get_db)):
+def workspace_overview(
+    days: int = Query(7, ge=1, le=90),
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
+    db: Session = Depends(get_db),
+):
     now = datetime.now(timezone.utc)
-    first_day = now.date() - timedelta(days=days - 1)
-    tickets = (
-        db.query(Ticket).filter(Ticket.created_at >= datetime.combine(first_day, datetime.min.time())).all()
-    )
+    if (start_date is None) != (end_date is None):
+        raise HTTPException(status_code=422, detail="Provide both start_date and end_date")
+    first_day = start_date or (now.date() - timedelta(days=days - 1))
+    last_day = end_date or now.date()
+    days = (last_day - first_day).days + 1
+    if not 1 <= days <= 732:
+        raise HTTPException(status_code=422, detail="Date range must span 1 to 732 days")
+    tickets = db.query(Ticket).filter(
+        Ticket.created_at >= datetime.combine(first_day, datetime.min.time()),
+        Ticket.created_at < datetime.combine(last_day + timedelta(days=1), datetime.min.time()),
+    ).all()
     daily = {
         str(first_day + timedelta(days=i)): {
             "date": str(first_day + timedelta(days=i)),

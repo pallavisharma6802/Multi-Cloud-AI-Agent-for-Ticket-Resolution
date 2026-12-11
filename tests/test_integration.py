@@ -247,3 +247,32 @@ def test_review_reassessment_preserves_id_history_and_audit(client):
     assert len(client.get('/api/v1/tickets').json()) == 1
     trace = client.get(f'/api/v1/tickets/{ticket_id}/trace').json()
     assert any(d['action'] == 'reassess_review' for d in trace['agent_decisions'])
+
+
+def test_overview_fixed_period_includes_both_boundaries(client):
+    from datetime import datetime
+    from app.api.main import app
+    from app.db.session import get_db
+    from app.db.models import Ticket
+
+    session = next(app.dependency_overrides[get_db]())
+    for index, timestamp in enumerate([
+        datetime(2026, 7, 31, 23, 59),
+        datetime(2026, 8, 1),
+        datetime(2027, 8, 31, 23, 59, 59),
+        datetime(2027, 9, 1),
+    ]):
+        session.add(Ticket(id=f"DATE-{index}", title="Date boundary", description="Test",
+                           user_email="test@example.com", status="open", created_at=timestamp))
+    session.commit()
+    session.close()
+    response = client.get('/api/v1/overview?start_date=2026-08-01&end_date=2027-08-31')
+    assert response.status_code == 200
+    result = response.json()
+    assert result['total'] == 2
+    assert result['daily'][0]['total'] == 1
+    assert result['daily'][-1]['total'] == 1
+    assert len(result['daily']) == 396
+    for query in ['start_date=2026-08-01', 'start_date=2027-08-31&end_date=2026-08-01',
+                  'start_date=2026-08-01&end_date=2030-08-31']:
+        assert client.get('/api/v1/overview?' + query).status_code == 422

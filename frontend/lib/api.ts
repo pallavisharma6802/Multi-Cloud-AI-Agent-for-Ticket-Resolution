@@ -173,8 +173,11 @@ export interface Overview {
   daily: Array<{ date: string; total: number; resolved: number }>;
   recent: TicketSummary[];
 }
-export function getOverview(days: number = 7): Promise<Overview> {
-  return apiFetch(`/api/v1/overview?days=${days}`);
+export function getOverview(period: number | { start_date: string; end_date: string } = 7): Promise<Overview> {
+  const params = typeof period === "number"
+    ? new URLSearchParams({ days: String(period) })
+    : new URLSearchParams(period);
+  return apiFetch(`/api/v1/overview?${params}`);
 }
 
 export function retryTicket(id:string):Promise<TicketResolutionResponse>{return apiFetch(`/api/v1/tickets/${id}/retry`,{method:"POST"})}

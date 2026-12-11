@@ -20,6 +20,10 @@ import { getOverview, listTickets, Overview, TicketSummary } from "@/lib/api";
 import { Card, PageHeading, StatCard, Button } from "@/components/ui";
 import TicketRow from "@/components/TicketRow";
 
+const REPORT_PERIOD = { start_date: "2026-08-01", end_date: "2027-08-31" };
+const REPORT_LABEL = "Aug 2026 – Aug 2027 (UTC)";
+const GRAFANA_FROM = Date.parse("2026-08-01T00:00:00Z");
+const GRAFANA_TO = Date.parse("2027-08-31T23:59:59.999Z");
 const GRAFANA_URL = process.env.NEXT_PUBLIC_GRAFANA_URL || "http://localhost:3001";
 // AI answered / Human resolved / Needs review / Open -- indigo (the one
 // brand accent) for the automated-resolution outcome, a standard semantic
@@ -55,12 +59,11 @@ export default function Home() {
   const [tickets, setTickets] = useState<TicketSummary[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [days] = useState(30);
   const [dashboard, setDashboard] = useState(DASHBOARDS[0].uid);
 
   const load = useCallback(() => {
     setLoading(true);
-    getOverview(days)
+    getOverview(REPORT_PERIOD)
       .then((d) => {
         setData(d);
         setError("");
@@ -68,7 +71,7 @@ export default function Home() {
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
     listTickets({ limit: 500 }).then(setTickets).catch(() => {});
-  }, [days]);
+  }, []);
 
   useEffect(() => {
     load();
@@ -82,25 +85,30 @@ export default function Home() {
     { name: "Needs review", value: data?.needs_review || 0 },
     { name: "Open", value: data?.open || 0 },
   ];
-  const trendData = (data?.daily || []).map((d) => ({ date: d.date.slice(5), total: d.total, resolved: d.resolved }));
+  const trendData = Object.values((data?.daily || []).reduce<Record<string, { date: string; total: number }>>((months, day) => {
+    const month = day.date.slice(0, 7);
+    months[month] ??= { date: month, total: 0 };
+    months[month].total += day.total;
+    return months;
+  }, {}));
 
   const priorityData = useMemo(() => {
     const counts: Record<string, number> = { urgent: 0, high: 0, medium: 0, low: 0 };
-    tickets.forEach((t) => {
+    tickets.filter((t) => t.created_at.slice(0, 10) >= REPORT_PERIOD.start_date && t.created_at.slice(0, 10) <= REPORT_PERIOD.end_date).forEach((t) => {
       const p = (t.priority || "").toLowerCase();
       if (p in counts) counts[p] += 1;
     });
     return Object.entries(counts).map(([priority, count]) => ({ priority, count }));
   }, [tickets]);
 
-  const grafanaFull = `${GRAFANA_URL}/d/${dashboard}/${dashboard}?orgId=1&from=now-${days}d&to=now&theme=light&kiosk=tv`;
+  const grafanaFull = `${GRAFANA_URL}/d/${dashboard}/${dashboard}?orgId=1&from=${GRAFANA_FROM}&to=${GRAFANA_TO}&timezone=utc&theme=light&kiosk=tv`;
 
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">VS Code support overview</h1>
-          <p className="mt-1 text-sm text-ink-soft">Live ticket volume, outcomes, and diagnostics for the VS Code support workspace.</p>
+          <p className="mt-1 text-sm text-ink-soft">Ticket volume, outcomes, and diagnostics · August 1, 2026 – August 31, 2027 (UTC).</p>
         </div>
         <Link href="/submit">
           <Button>
@@ -119,7 +127,7 @@ export default function Home() {
       )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard icon={Ticket} label="All tickets" value={data?.total ?? 0} foot={`Last ${days} days`} tone="brand" />
+        <StatCard icon={Ticket} label="All tickets" value={data?.total ?? 0} foot={REPORT_LABEL} tone="brand" />
         <StatCard icon={Sparkles} label="AI answered" value={data?.ai_resolved ?? 0} foot="Auto-resolved" tone="purple" />
         <StatCard icon={ShieldCheck} label="Needs review" value={data?.needs_review ?? 0} foot="Waiting on a reviewer" tone="amber" />
         <StatCard icon={CheckCircle2} label="Resolved" value={data?.resolved ?? 0} foot="Closed out" tone="teal" />
@@ -127,7 +135,7 @@ export default function Home() {
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="p-6 lg:col-span-2">
-          <h3 className="text-sm font-semibold text-ink">Tickets created each day</h3>
+          <h3 className="text-sm font-semibold text-ink">Tickets created each month</h3>
           <p className="text-xs text-ink-soft">Hover a point for the exact count</p>
           <div className="mt-4 h-64 w-full">
             <ResponsiveContainer>
@@ -223,7 +231,7 @@ export default function Home() {
           </a>
         </div>
         <iframe
-          key={dashboard + days}
+          key={dashboard}
           src={grafanaFull}
           className="h-[640px] w-full border-0"
           title={`Grafana: ${dashboard}`}
